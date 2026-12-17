@@ -2,36 +2,79 @@
 
 [English](README.md) · [Українська](README.uk.md)
 
-[![CI](https://github.com/txltedxgod/rag-fusion-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/txltedxgod/rag-fusion-engine/actions)
+[![CI](https://github.com/txltedxgod/rag-fusion-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/txltedxgod/rag-fusion-engine/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-3DA639.svg)
 
-Пошуковий RAG-сервіс на Python, що поєднує векторний пошук із feature hashing, лексичне ранжування Okapi BM25+, розширення запиту, Reciprocal Rank Fusion (RRF) та переранжування поверх FastAPI.
+Гібридний пошуковий рушій на **Python** та **FastAPI**, що поєднує косинусну близькість векторів, лексичне ранжування Okapi BM25+, розширення запиту, Reciprocal Rank Fusion (`RRF`) і переранжування результатів.
 
-![Демо RAG Fusion Engine](assets/demo.gif)
+## Ключові особливості
+
+- **Гібридний пошук** — поєднує векторні ембединги на основі feature hashing із лексичним скорингом Okapi BM25+ (`src/services/fusion.py`, `rag_fusion/store.py`).
+- **Мультизапитний RRF** — формує варіанти запиту та об’єднує рейтинги за формулою `RRF(d) = sum(1 / (k + rank(d)))` (`k = 60`).
+- **Фільтрація та переранжування** — підтримує фільтри за метаданими й опційне переранжування топ-кандидатів.
+- **REST API і бібліотека** — надає ендпоїнти `/api/v1` на FastAPI та імпортований пакет `rag_fusion/`.
+
+---
 
 ## Архітектура
 
-- **Розширення запиту (`rag_fusion/fusion.py`)**: Формує кілька додаткових формулювань початкового запиту.
-- **Гібридне сховище (`src/services/fusion.py`, `rag_fusion/store.py`)**: Поєднує косинусну близькість векторів, Okapi BM25+ та фільтрацію метаданих.
-- **Reciprocal Rank Fusion**: Об'єднує списки результатів за формулою `RRF(d) = sum(1 / (k + rank(d)))` (`k = 60`).
-- **FastAPI-сервіс (`src/main.py`, `src/api/v1/router.py`)**: REST-ендпоїнти для керування документами й гібридного пошуку.
+```mermaid
+flowchart LR
+    Q[Запит] --> EXP[Розширення запиту]
+    EXP --> DENSE[Векторний пошук]
+    EXP --> BM25[Okapi BM25+]
+    DENSE --> RRF[Reciprocal Rank Fusion k=60]
+    BM25 --> RRF
+    RRF --> RERANK[Переранжування]
+```
 
-## Швидкий запуск
+## Структура проєкту
+
+```text
+src/
+  main.py            # Точка входу FastAPI
+  api/v1/router.py   # Маршрути /api/v1/documents та /api/v1/search
+  core/              # Конфігурація та винятки
+  schemas/           # Pydantic-схеми запитів і відповідей
+  services/fusion.py # DenseVectorStore та ReciprocalRankFusionEngine
+rag_fusion/          # Окремий пакет бібліотеки (fusion, pipeline, store, api)
+examples/            # quickstart_rrf.py
+tests/               # Тести pytest (test_fusion.py, test_benchmarks.py)
+```
+
+## Швидкий старт
 
 ```bash
 pip install -r requirements.txt
-python examples/quickstart_rrf.py
+uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Або запуск API-сервера:
+### Docker Compose
 
 ```bash
-uvicorn src.main:app --reload
+docker compose up --build
 ```
 
-## Тести
+## API
 
 ```bash
-pytest
+# Індексація документа
+curl -X POST http://localhost:8000/api/v1/documents \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Reciprocal Rank Fusion combines multiple retrieval rankings.", "metadata": {"topic": "ir"}}'
+
+# Гібридний пошук
+curl -X POST http://localhost:8000/api/v1/search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "rank fusion retrieval", "top_k": 5, "num_queries": 3, "rerank": true}'
+```
+
+## Тестування
+
+```bash
+pytest -v tests/
 ```
 
 ## Ліцензія
